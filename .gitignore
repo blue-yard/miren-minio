@@ -1,0 +1,18 @@
+# Local env files — never commit (would contain MinIO root creds or bucket
+# access keys if anyone copies them here for testing).
+.env
+.env.*
+!.env.example
+
+# Miren local state, if the CLI drops anything per-app.
+.miren/state/
+.miren/cache/
+
+# Logs from local docker runs.
+*.log
+
+# OS / editor noise.
+.DS_Store
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,63 @@
+name = "minio"
+post_import = ""
+include = []
+
+[build]
+dockerfile = "Dockerfile.miren"
+
+# --- Root credentials ---
+# Set as Miren secrets during initial provision:
+#   miren env set -a minio -s MINIO_ROOT_USER -s MINIO_ROOT_PASSWORD
+#
+# These are MinIO's superuser credentials. Use them ONLY to bootstrap the
+# initial bucket(s) and a scoped non-root service account via `mc` (see
+# the README). Applications consuming the bucket should always use the
+# scoped service account, never these root credentials.
+
+[[env]]
+key = "MINIO_ROOT_USER"
+required = true
+sensitive = true
+description = "MinIO root username. Used once at bootstrap; never handed to applications."
+
+[[env]]
+key = "MINIO_ROOT_PASSWORD"
+required = true
+sensitive = true
+description = "MinIO root password. Used once at bootstrap; never handed to applications."
+
+# --- Services ---
+# Single web service exposing the S3 API on 9000. The admin console (9001)
+# is bound to 127.0.0.1 inside the container by the Dockerfile ENTRYPOINT,
+# so it never reaches the Miren router and is not internet-accessible. To
+# use the admin console, port-forward via `miren app run` or set up an SSH
+# tunnel through the cluster.
+
+[services.web]
+# Match the Dockerfile ENTRYPOINT. Declaring `command` here ensures the
+# routing layer registers the service consistently (observed behavior:
+# omitting `command` for Dockerfile-only services has caused some clusters
+# to return edge 503s even when the container is up and listening).
+command = "minio server /data --console-address 127.0.0.1:9001"
+port = 9000
+
+[services.web.concurrency]
+# Required by Miren persistent disks: a leased disk binds to a single
+# sandbox at a time. `fixed` + `num_instances = 1` is the only valid
+# concurrency for the disk attachment below.
+mode = "fixed"
+num_instances = 1
+
+# --- Persistent disk ---
+# Backs MinIO's /data directory: object content and MinIO's internal
+# metadata (users, policies, service accounts). Auto-created on first
+# deploy that includes this block, reused on every subsequent deploy by
+# `name`. Size is set at creation time only.
+#
+# Syntax reference: https://miren.md/disks
+
+[[services.web.disks]]
+name = "minio-data"
+mount_path = "/data"
+size_gb = 10
+filesystem = "ext4"

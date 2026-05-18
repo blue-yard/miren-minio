@@ -1,0 +1,21 @@
+# MinIO single-node S3-compatible object storage.
+#
+# Pinned to the 2025-09-07 stable release — the most recent tag published
+# to docker.io/minio/minio as of 2026-05-18. The minio GitHub releases page
+# advertises newer tags but those aren't always mirrored to Docker Hub
+# immediately; Miren's builder pulls from docker.io, so stick to the
+# Docker-Hub-published tag. Bump deliberately, never pull `latest`.
+#
+# The official minio/minio image already has /data declared as a volume and
+# runs as a non-root user (uid 1000) on most platforms. The persistent disk
+# attached via .miren/app.toml mounts at /data; MinIO writes both object
+# contents and its internal metadata there.
+FROM minio/minio:RELEASE.2025-09-07T16-13-09Z
+
+# 9000 -> S3 API (public, fronted by Miren's HTTPS router)
+# 9001 -> Admin console, bound to 127.0.0.1 only via the entrypoint flag below.
+#        Not exposed here on purpose: Miren only routes EXPOSEd ports, and we
+#        want the console reachable solely via `miren app run` / port-forward.
+EXPOSE 9000
+
+ENTRYPOINT ["minio", "server", "/data", "--console-address", "127.0.0.1:9001"]
